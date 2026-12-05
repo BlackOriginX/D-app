@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'package:rider_app/driver_features/wallet/wallet_topup.dart';
 import 'package:rider_app/common/constants/app_colors.dart';
 import 'package:rider_app/common/theme/app_typography.dart';
 import 'package:rider_app/common/utils/screen_utils.dart';
@@ -42,6 +43,8 @@ class _WalletScreenState extends State<WalletScreen> {
   }
 
   Future<void> _load() async {
+    // Confirm an earlier payment first, so the balance includes it.
+    await retryPendingTopUp();
     final prefs = await SharedPreferences.getInstance();
     final phone =
         prefs.getString('user_phone') ?? prefs.getString('phone') ?? '';
@@ -118,7 +121,14 @@ class _WalletScreenState extends State<WalletScreen> {
             _BalanceCard(
               balance: _balance,
               trips: _todayTrips,
-              onAddMoney: () => _open(context, const AddMoneyScreen()),
+              onAddMoney: () async {
+                await Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => const AddMoneyScreen(),
+                  ),
+                );
+                if (mounted) await _load();
+              },
             ),
             SizedBox(height: context.h(12)),
             Row(

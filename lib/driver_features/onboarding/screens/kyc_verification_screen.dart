@@ -29,6 +29,9 @@ class KycVerificationScreen extends StatelessWidget {
   final VoidCallback onBankTap;
   final VoidCallback onProfileTap;
 
+  /// Only shows the status (Profile section): no row can be opened.
+  final bool readOnly;
+
   const KycVerificationScreen({
     super.key,
     required this.aadhaarVerified,
@@ -47,6 +50,7 @@ class KycVerificationScreen extends StatelessWidget {
     required this.onFaceTap,
     required this.onBankTap,
     required this.onProfileTap,
+    this.readOnly = false,
   });
 
   @override
@@ -74,7 +78,7 @@ class KycVerificationScreen extends StatelessWidget {
               itemBuilder: (context, index) => KycStatusRow(
                 title: items[index].title,
                 status: items[index].status,
-                onTap: items[index].onTap,
+                onTap: readOnly ? null : items[index].onTap,
               ),
             ),
           ),

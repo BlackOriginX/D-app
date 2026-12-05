@@ -104,7 +104,7 @@ class ProfileScreen extends StatelessWidget {
                 label: AppStrings.settings,
                 onTap: () => context.push(AppRoutes.settings),
               ),
-            
+
               ProfileMenuItem(
                 icon: Icons.help_outline_rounded,
                 iconColor: const Color(0xFF3B82F6),

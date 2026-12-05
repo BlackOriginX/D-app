@@ -31,7 +31,6 @@ class RideTrackingController with WidgetsBindingObserver {
   RideTrackingController._();
   static final RideTrackingController instance = RideTrackingController._();
 
-  static const _sampleRideIds = {9901, 9902}; // testing rides: no backend
   static const _activeStatuses = {'accepted', 'in_progress', 'started'};
 
   final ValueNotifier<RideProgress> progress = ValueNotifier(
@@ -168,8 +167,6 @@ class RideTrackingController with WidgetsBindingObserver {
         return;
       }
       final picked = prefs.getBool('active_ride_picked_up') ?? false;
-      if (_sampleRideIds.contains(rideId))
-        return; // screen restarts sample rides
       final ride = await DriverApiService.fetchRideDetail(
         rideId: rideId,
         driverPhone: phone,
@@ -379,7 +376,6 @@ class RideTrackingController with WidgetsBindingObserver {
   Future<void> _verifyRideStillActive() async {
     final id = _rideId;
     if (id == null) return;
-    if (_sampleRideIds.contains(id)) return; // local only, no backend
     final prefs = await SharedPreferences.getInstance();
     if (prefs.getInt('active_ride_id') != id) {
       await stop(reason: 'active_ride_id cleared');

@@ -272,9 +272,6 @@ extension _DriverNavigationScreenStateSections on _DriverNavigationScreenState {
       }
     }
 
-    // TESTING: a sample ride is driven by the simulation, not by the phone's GPS.
-    if (_simulating) return;
-
     try {
       if (!await LocationConsentService.hasAccepted()) return;
 
@@ -420,10 +417,51 @@ extension _DriverNavigationScreenStateSections on _DriverNavigationScreenState {
     );
   }
 
-  void _callCustomer() {
-    final phone = _ride?['customer_phone'] ?? '';
-    if (phone.isNotEmpty) {
-      launchUrl(Uri.parse('tel:$phone'));
+  Future<void> _callCustomer() async {
+    if (await openAppCall(
+      context,
+      rideId: int.tryParse('${_rideId ?? ''}'),
+      customerName: (_ride?['customer_name'] ?? 'Customer').toString(),
+    )) {
+      return;
+    }
+    if (!mounted) return;
+    final bookingPhone = (_ride?['customer_phone'] ?? '').toString();
+    final actualCustomerPhone =
+        (_ride?['actual_customer_phone'] ??
+                _ride?['user_phone'] ??
+                bookingPhone)
+            .toString();
+    final nextStopPhone =
+        (_ride?['next_stop_customer_phone'] ??
+                _ride?['receiver_phone'] ??
+                bookingPhone)
+            .toString();
+    final selectedPhone = await Navigator.of(context).push<String>(
+      MaterialPageRoute<String>(
+        builder: (_) => CallContactSelectionScreen(
+          customerName: (_ride?['customer_name'] ?? 'Customer').toString(),
+          riderId:
+              (_ride?['rider_id'] ??
+                      _ride?['customer_id'] ??
+                      'TRK${_rideId ?? ''}')
+                  .toString(),
+          bookingReference:
+              (_ride?['booking_reference'] ??
+                      _ride?['booking_ref'] ??
+                      'TORK#${_rideId ?? ''}')
+                  .toString(),
+          contacts: [
+            CallContact(label: 'Booking Customer', phone: bookingPhone),
+            CallContact(label: 'Actual Customer', phone: actualCustomerPhone),
+            CallContact(label: 'Next Stop Customer', phone: nextStopPhone),
+          ],
+        ),
+      ),
+    );
+    if (!mounted || selectedPhone == null) return;
+    if (selectedPhone.isNotEmpty) {
+      await launchUrl(Uri.parse('tel:$selectedPhone'));
     } else {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: TText('Customer phone not available')),

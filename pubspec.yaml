@@ -42,6 +42,8 @@ dependencies:
   equatable: ^2.0.7
   file_saver: ^0.7.0
   qr_flutter: ^4.1.0
+  livekit_client: ^2.14.0
+  flutter_svg: ^2.5.1
 
 dependency_overrides:
   http: ^1.2.0

@@ -4,8 +4,6 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
-import 'package:rider_app/common/constants/string_constants.dart';
-
 import 'package:rider_app/driver_features/rides/payment/payment_adjust_page.dart';
 import 'package:rider_app/driver_features/rides/payment/payment_cash_page.dart';
 import 'package:rider_app/driver_features/rides/payment/payment_done_page.dart';
@@ -60,11 +58,6 @@ class _RidePaymentFlowState extends State<RidePaymentFlow> {
   RazorpayQr? _qr;
   bool _qrLoading = true;
   String? _qrError;
-  bool _qrPaid = false;
-
-  /// True when the server made the QR (the normal case). False only for the
-  /// sample rides, which have no ride on the server and use a test QR.
-  bool _qrFromServer = false;
 
   double _upi = 0;
   double _cash = 0;
@@ -99,7 +92,6 @@ class _RidePaymentFlowState extends State<RidePaymentFlow> {
   @override
   void dispose() {
     _pollTimer?.cancel();
-    _closeQr();
     _received.dispose();
     super.dispose();
   }
@@ -113,25 +105,17 @@ class _RidePaymentFlowState extends State<RidePaymentFlow> {
       _qr = null;
       _qrError = null;
       _qrLoading = true;
-      _qrPaid = false;
     });
     try {
-      // The QR is made by our server: POST /api/ride/payment/qr {"ride_id"}.
-      // Sample rides (9901 / 9902) are not on the server, so they keep using
-      // the Razorpay test QR made on the phone.
       final rideId = int.tryParse(widget.rideId);
-      final sample = rideId == null || rideId == 9901 || rideId == 9902;
-      _qrFromServer = !sample;
-      final qr = sample
-          ? await RazorpayService.createUpiQr(
-              amountRupees: _total,
-              rideId: widget.rideId,
-            )
-          : await RidePaymentApi.createQr(rideId: rideId, amountRupees: _total);
-      if (!mounted) {
-        if (!_qrFromServer) RazorpayService.closeQr(qr.id);
-        return;
+      if (rideId == null) {
+        throw RidePaymentException('Ride is not available for payment');
       }
+      final qr = await RidePaymentApi.createQr(
+        rideId: rideId,
+        amountRupees: _total,
+      );
+      if (!mounted) return;
       setState(() {
         _qr = qr;
         _qrLoading = false;
@@ -153,26 +137,7 @@ class _RidePaymentFlowState extends State<RidePaymentFlow> {
     if (_polling || qr == null || _step != _Step.qr) return;
     _polling = true;
     try {
-      if (_qrFromServer) {
-        await _pollServer();
-        return;
-      }
-      final status = await RazorpayService.fetchQrStatus(qr.id);
-      if (!mounted || _step != _Step.qr) return;
-      if (status.receivedPaise >= qr.amountPaise) {
-        _pollTimer?.cancel();
-        _qrPaid = true;
-        _setAmounts(upi: _total);
-        _show(_Step.review);
-      } else if (status.receivedPaise > 0) {
-        _pollTimer?.cancel();
-        _upi = status.receivedPaise / 100;
-        _remainingByCash = true;
-        _show(_Step.adjust);
-      } else if (status.isClosed) {
-        _pollTimer?.cancel();
-        setState(() => _qrError = AppStrings.payQrFailed);
-      }
+      await _pollServer();
     } catch (e) {
       debugPrint('[RAZORPAY] poll failed: $e');
     } finally {
@@ -202,18 +167,8 @@ class _RidePaymentFlowState extends State<RidePaymentFlow> {
         const {'paid', 'success', 'captured', 'completed'}.contains(paidStatus);
     if (paid) {
       _pollTimer?.cancel();
-      _qrPaid = true;
       _setAmounts(upi: _total);
       _show(_Step.review);
-    }
-  }
-
-  /// Closes the test QR if nobody paid on it (cash chosen, or the driver
-  /// left). A QR made by the server is left to the server.
-  void _closeQr() {
-    final qr = _qr;
-    if (qr != null && !_qrPaid && !_qrFromServer) {
-      RazorpayService.closeQr(qr.id);
     }
   }
 
@@ -236,7 +191,6 @@ class _RidePaymentFlowState extends State<RidePaymentFlow> {
 
   void _openCash({required _Step back, double upi = 0}) {
     _pollTimer?.cancel();
-    if (_step == _Step.qr) _closeQr();
     _upi = upi;
     _cashBack = back;
     _settle = null;
@@ -276,7 +230,6 @@ class _RidePaymentFlowState extends State<RidePaymentFlow> {
     switch (_step) {
       case _Step.qr:
         _pollTimer?.cancel();
-        _closeQr();
         widget.onBack();
       case _Step.cash:
         _cashBack == _Step.qr ? _backToQr() : _show(_cashBack);

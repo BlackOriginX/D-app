@@ -1,10 +1,10 @@
 import 'package:go_router/go_router.dart';
+import 'package:rider_app/driver_features/rides/screens/voice_call_screen.dart';
 import 'package:rider_app/common/routes/app_routes.dart';
 import 'dart:io';
 import 'package:rider_app/common/utils/translations.dart';
 import 'dart:async';
 import 'dart:convert';
-import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import 'package:google_maps_flutter/google_maps_flutter.dart';
@@ -19,6 +19,7 @@ import 'package:rider_app/driver_features/notifications/screens/driver_notificat
 import 'package:rider_app/driver_features/profile/screens/sos_screen.dart';
 import 'package:rider_app/driver_features/chat/screens/driver_customer_chat_screen.dart';
 import 'package:rider_app/driver_features/summary/screens/driver_trip_summary_screen.dart';
+import 'package:rider_app/driver_features/rides/screens/call_contact_selection_screen.dart';
 import 'package:rider_app/common/constants/map_styles.dart';
 import '../widgets/widgets.dart';
 import 'package:rider_app/common/theme/torkk_colors.dart';
@@ -28,7 +29,6 @@ import 'package:rider_app/common/maps/map_icons.dart';
 import 'package:rider_app/service/ride_tracking/ride_progress.dart';
 import 'package:rider_app/service/ride_tracking/ride_tracking_banner.dart';
 import 'package:rider_app/service/ride_tracking/ride_tracking_controller.dart';
-import 'package:rider_app/service/ride_tracking/ride_tracking_repository.dart';
 import 'package:rider_app/service/ride_tracking/tracked_fix.dart';
 import 'package:rider_app/service/ride_picture_in_picture_service.dart';
 export '../widgets/widgets.dart';
@@ -76,17 +76,7 @@ class _DriverNavigationScreenState extends State<DriverNavigationScreen>
   BitmapDescriptor? _dropIcon;
   bool _routeDrawn = false;
   bool _followActive = false;
-  // Enable only when testing sample rides with a simulated route.
-  static const bool _simulateSampleRideMovement = false;
-  Timer? _simTimer;
-  LatLng? _simPosition;
   DateTime? _lastReroute;
-
-  // Simulation can never run in a release build, whatever the flag says.
-  bool get _simulating =>
-      kDebugMode &&
-      _simulateSampleRideMovement &&
-      (_rideId == 9901 || _rideId == 9902);
 
   StreamSubscription<TrackedFix>? _fixSub;
 
@@ -96,7 +86,6 @@ class _DriverNavigationScreenState extends State<DriverNavigationScreen>
     _fixSub ??= RideTrackingController.instance.fixes.listen((fix) {
       if (!mounted) return;
       _currentPosition = fix.position;
-      if (_simulating) _simPosition = fix.latLng;
       // Standing still: keep the marker (and its direction) where it is.
       if (!fix.stationary) _live.moveDriver(fix.latLng);
       _checkArrivedAtPickup(fix.position);
@@ -115,7 +104,7 @@ class _DriverNavigationScreenState extends State<DriverNavigationScreen>
   }
 
   /// Starts live tracking for this ride (real GPS unless simulating).
-  void _startTracking({RideTrackingRepository? repository}) {
+  void _startTracking() {
     final id = _rideId;
     if (id == null || _ride == null) return;
     _listenToTracking();
@@ -128,28 +117,18 @@ class _DriverNavigationScreenState extends State<DriverNavigationScreen>
         leg: toDrop ? RideLeg.toDrop : RideLeg.toPickup,
         destination: (lat != null && lng != null) ? LatLng(lat, lng) : null,
         customerName: (_ride?['customer_name'] ?? '').toString(),
-        repository: repository,
       ),
     );
   }
 
-  /// Where the driver is: the simulated spot, else the GPS position.
+  /// Current driver position from the location stream.
   LatLng? get _driverLatLng {
-    if (_simulating) return _simPosition;
     final p = _currentPosition;
     return p == null ? null : LatLng(p.latitude, p.longitude);
   }
 
-  /// Debug only: drives the vehicle along [route] through the same stream
-  /// interface the real GPS uses.
-  void _startSimulation(List<LatLng> route) {
-    if (!kDebugMode || route.length < 2) return;
-    _startTracking(repository: SimulatedTrackingRepository(route));
-  }
-
   /// The driver left the route: find a new one (not more than once in 20 s).
   void _onOffRoute(LatLng position) {
-    if (_simulating) return;
     final now = DateTime.now();
     final last = _lastReroute;
     if (last != null && now.difference(last) < const Duration(seconds: 20)) {
@@ -344,7 +323,6 @@ class _DriverNavigationScreenState extends State<DriverNavigationScreen>
     );
     _locationTimer?.cancel();
     _waitingTimer?.cancel();
-    _simTimer?.cancel();
     _fixSub?.cancel();
     _live.dispose();
     _mapController?.dispose();
@@ -397,63 +375,7 @@ class _DriverNavigationScreenState extends State<DriverNavigationScreen>
           await Future.delayed(Duration(milliseconds: 500 * attempt));
         }
       }
-      if (ride == null) {
-        if (_rideId == 9902) {
-          ride = {
-            'id': 9902,
-            'status': 'accepted',
-            'ride_status': 'accepted',
-            'is_parcel': true,
-            'item_category': 'Electronics',
-            'item_weight': 'Under 5kg',
-            'item_notes': 'Handle with care, fragile item.',
-            'user_name': 'Fatima Sheikh',
-            'customer_name': 'Fatima Sheikh',
-            'customer_phone': '9273290039',
-            'sender_name': 'Fatima Sheikh',
-            'sender_phone': '9273290039',
-            'receiver_name': 'Ramesh Bhai',
-            'receiver_phone': '9273290039',
-            'user_phone': '9273290039',
-            'estimated_fare': 120.50,
-            'fare': 120.50,
-            'bonus': 20.0,
-            'pickup_address': 'GTB, Civil Lines, Delhi',
-            'drop_address': 'Cannought Place, Delhi',
-            'pickup_distance_km': '0.9',
-            'distance_km': '5.1',
-            'pickup_lat': 28.6980,
-            'pickup_lng': 77.2100,
-            'drop_lat': 28.6328,
-            'drop_lng': 77.2197,
-            'otp': '4821',
-          };
-        } else if (_rideId == 9901) {
-          ride = {
-            'id': 9901,
-            'status': 'accepted',
-            'ride_status': 'accepted',
-            'user_name': 'Manish Kumar',
-            'customer_name': 'Manish Kumar',
-            'customer_phone': '9273290039',
-            'user_phone': '9273290039',
-            'estimated_fare': 72.98,
-            'fare': 72.98,
-            'bonus': 17.0,
-            'pickup_address': 'Arya Nagar, East Delhi, Delhi',
-            'drop_address': 'Preet Vihar, East Delhi, Delhi',
-            'pickup_distance_km': '0.3',
-            'distance_km': '1.9',
-            'pickup_lat': 28.6420,
-            'pickup_lng': 77.2800,
-            'drop_lat': 28.6360,
-            'drop_lng': 77.2950,
-            'otp': '1234',
-          };
-        } else {
-          throw lastError ?? Exception('Unable to load ride');
-        }
-      }
+      if (ride == null) throw lastError ?? Exception('Unable to load ride');
 
       final rideStatus = (ride['ride_status'] ?? ride['status'] ?? '')
           .toString();
@@ -487,7 +409,7 @@ class _DriverNavigationScreenState extends State<DriverNavigationScreen>
         });
         _setupMap();
         _startLocationUpdates();
-        if (!_simulating) _startTracking();
+        _startTracking();
         _startWaitingTimer();
 
         DriverApiService.fetchProfile(_driverPhone)
@@ -652,24 +574,6 @@ class _DriverNavigationScreenState extends State<DriverNavigationScreen>
         }
       }
 
-      // TESTING: a sample ride starts about 700 m before the pickup (or at the
-      // pickup once the rider is on board), not at the phone's real GPS spot.
-      if (_simulating && destination != null) {
-        final pLat = _asDouble(_ride!['pickup_lat']);
-        final pLng = _asDouble(_ride!['pickup_lng']);
-        if (_tripPhase == TripPhase.goingToPickup) {
-          origin =
-              _simPosition ??
-              LatLng(
-                destination.latitude - 0.006,
-                destination.longitude - 0.006,
-              );
-        } else if (pLat != null && pLng != null) {
-          origin = LatLng(pLat, pLng);
-        }
-        _simPosition = origin;
-      }
-
       // Driver marker: the controller draws it and moves it along the route.
       final here = _driverLatLng;
       if (here != null) _live.moveDriver(here);
@@ -699,7 +603,6 @@ class _DriverNavigationScreenState extends State<DriverNavigationScreen>
         );
         final here = _driverLatLng;
         if (here != null) _live.moveDriver(here);
-        if (_simulating) _startSimulation(routePoints);
       }
 
       setState(() {});
@@ -796,10 +699,7 @@ class _DriverNavigationScreenState extends State<DriverNavigationScreen>
         setState(() {
           _uiMode = DriverRideUiMode.navigation;
         });
-        if (_rideId != null &&
-            _rideId != 9901 &&
-            _rideId != 9902 &&
-            _driverPhone.isNotEmpty) {
+        if (_rideId != null && _driverPhone.isNotEmpty) {
           DriverApiService.startRide(
             rideId: _rideId!,
             driverPhone: _driverPhone,

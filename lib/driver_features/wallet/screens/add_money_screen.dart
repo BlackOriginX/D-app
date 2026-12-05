@@ -8,6 +8,8 @@ import 'package:rider_app/common/utils/screen_utils.dart';
 import 'package:rider_app/common/widgets/t_text.dart';
 import 'package:rider_app/driver_features/profile/widgets/profile_widgets.dart';
 import 'package:rider_app/driver_features/subscription/models/subscription_plan.dart';
+import 'package:rider_app/driver_features/wallet/screens/add_upi_screen.dart';
+import 'package:rider_app/driver_features/wallet/wallet_topup.dart';
 
 class AddMoneyScreen extends StatefulWidget {
   const AddMoneyScreen({super.key});
@@ -29,6 +31,7 @@ class _AddMoneyScreenState extends State<AddMoneyScreen> {
   }
 
   void _addMoney() {
+    final addMoneyRoute = ModalRoute.of(context);
     final amount = int.tryParse(_amountController.text);
     if (amount == null || amount <= 0) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -37,9 +40,22 @@ class _AddMoneyScreenState extends State<AddMoneyScreen> {
       return;
     }
 
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text('Wallet top-up payments are not available yet.'),
+    // Card details are typed only inside Razorpay checkout, never in our app.
+    if (_selectedMethod == PayMethod.card) {
+      startWalletTopUp(context, amount: amount, method: 'card');
+      return;
+    }
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => AddUpiScreen(
+          onSubmit: (screenContext, upiId) => startWalletTopUp(
+            screenContext,
+            amount: amount,
+            method: 'upi',
+            upiId: upiId,
+            returnFrom: addMoneyRoute,
+          ),
+        ),
       ),
     );
   }

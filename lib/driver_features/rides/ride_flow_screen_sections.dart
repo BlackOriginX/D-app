@@ -920,7 +920,7 @@ extension _RideFlowScreenStateSections on _RideFlowScreenState {
               onPressed: () => Navigator.of(context).push(
                 MaterialPageRoute<void>(
                   builder: (_) => IssueCategoryScreen(
-                    rideId: _isSample ? null : _rideId?.toString(),
+                    rideId: _rideId?.toString(),
                   ),
                 ),
               ),

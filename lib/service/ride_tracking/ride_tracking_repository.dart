@@ -1,9 +1,6 @@
-import 'dart:async';
 import 'dart:io';
 
-import 'package:flutter/foundation.dart';
 import 'package:geolocator/geolocator.dart';
-import 'package:google_maps_flutter/google_maps_flutter.dart';
 
 /// Where raw positions come from during a ride. The controller only knows this
 /// interface, so GPS and the debug simulation are interchangeable.
@@ -46,80 +43,5 @@ class GpsTrackingRepository implements RideTrackingRepository {
       );
     }
     return Geolocator.getPositionStream(locationSettings: settings);
-  }
-}
-
-/// Debug-only: drives along [route] by itself, one point per [tick].
-/// The constructor asserts [kDebugMode] so it can never run in a release build.
-class SimulatedTrackingRepository implements RideTrackingRepository {
-  SimulatedTrackingRepository(
-    this.route, {
-    this.tick = const Duration(seconds: 1),
-    this.targetSeconds = 90,
-  }) : assert(kDebugMode, 'Simulation is debug-only');
-
-  final List<LatLng> route;
-  final Duration tick;
-
-  /// Roughly how long the whole route takes.
-  final int targetSeconds;
-
-  @override
-  bool get isSimulated => true;
-
-  @override
-  Stream<Position> positions() {
-    Timer? timer;
-    late final StreamController<Position> controller;
-    controller = StreamController<Position>(
-      onListen: () {
-        if (!kDebugMode || route.length < 2) {
-          controller.close();
-          return;
-        }
-        final step = (route.length ~/ targetSeconds).clamp(1, 1000);
-        var index = 0;
-        timer = Timer.periodic(tick, (t) {
-          index += step;
-          if (index >= route.length) {
-            t.cancel();
-            controller.close();
-            return;
-          }
-          final prev = route[index - step];
-          final p = route[index];
-          final dist = Geolocator.distanceBetween(
-            prev.latitude,
-            prev.longitude,
-            p.latitude,
-            p.longitude,
-          );
-          controller.add(
-            Position(
-              latitude: p.latitude,
-              longitude: p.longitude,
-              timestamp: DateTime.now(),
-              accuracy: 5,
-              altitude: 0,
-              altitudeAccuracy: 0,
-              heading: Geolocator.bearingBetween(
-                prev.latitude,
-                prev.longitude,
-                p.latitude,
-                p.longitude,
-              ).abs(),
-              headingAccuracy: 0,
-              speed: dist / tick.inSeconds.clamp(1, 60),
-              speedAccuracy: 0,
-            ),
-          );
-        });
-      },
-      onCancel: () {
-        timer?.cancel();
-        timer = null;
-      },
-    );
-    return controller.stream;
   }
 }

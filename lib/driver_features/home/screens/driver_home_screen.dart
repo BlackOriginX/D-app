@@ -54,8 +54,6 @@ class DriverHomeScreen extends StatefulWidget {
 }
 
 class _DriverHomeScreenState extends State<DriverHomeScreen> {
-  // Enable only when testing the ride UI without backend requests.
-  static const bool _showSampleRideForTesting = false;
   final GlobalKey<ScaffoldState> _scaffoldKey = GlobalKey<ScaffoldState>();
   bool _isOnline = false;
   bool _isInPipMode = false;
@@ -517,10 +515,7 @@ class _DriverHomeScreenState extends State<DriverHomeScreen> {
       }
       if (mounted) {
         setState(() {
-          // ===== TESTING: prepend sample rides =====
-          _rides = _showSampleRideForTesting
-              ? [..._sampleTestRides(), ...data]
-              : data;
+          _rides = data;
           _syncFlowRide();
         });
       }
@@ -759,58 +754,6 @@ class _DriverHomeScreenState extends State<DriverHomeScreen> {
       unawaited(RideAlertService.stop());
       unawaited(FCMService.setOnlineStatus(false));
     }
-  }
-
-  List<Map<String, dynamic>> _sampleTestRides() {
-    return [
-      {
-        'id': 9901,
-        'status': 'requested',
-        'estimated_fare': 72.98,
-        'bonus': 17.0,
-        'customer_name': 'Manish Kumar',
-        'customer_phone': '9273290039',
-        'user_phone': '9273290039',
-        'customer_rating': '4.9',
-        'passenger_gender': 'Male',
-        'male_passengers': 1,
-        'female_passengers': 0,
-        'passenger_count': 1,
-        'pickup_address': 'Arya Nagar, East Delhi, Delhi',
-        'drop_address': 'Preet Vihar, East Delhi, Delhi',
-        'pickup_lat': (_currentPosition?.latitude ?? 28.6328) + 0.003,
-        'pickup_lng': (_currentPosition?.longitude ?? 77.2197) + 0.003,
-        'drop_lat': (_currentPosition?.latitude ?? 28.6328) + 0.015,
-        'drop_lng': (_currentPosition?.longitude ?? 77.2197) + 0.015,
-        'pickup_distance_km': '0.3',
-        'distance_km': '1.9',
-      },
-      {
-        'id': 9902,
-        'status': 'requested',
-        'is_parcel': true,
-        'item_category': 'Electronics',
-        'item_weight': 'Under 5kg',
-        'item_notes': 'Handle with care, fragile item.',
-        'estimated_fare': 120.50,
-        'bonus': 20.0,
-        'customer_name': 'Fatima Sheikh', // Used as generic sender for now
-        'sender_name': 'Fatima Sheikh',
-        'sender_phone': '9273290039',
-        'customer_phone': '9273290039',
-        'user_phone': '9273290039',
-        'receiver_name': 'Ramesh Bhai',
-        'receiver_phone': '9273290039',
-        'pickup_address': 'GTB, Civil Lines, Delhi',
-        'drop_address': 'Connaught Place, Delhi',
-        'pickup_lat': (_currentPosition?.latitude ?? 28.6328) + 0.008,
-        'pickup_lng': (_currentPosition?.longitude ?? 77.2197) + 0.004,
-        'drop_lat': (_currentPosition?.latitude ?? 28.6328) + 0.035,
-        'drop_lng': (_currentPosition?.longitude ?? 77.2197) + 0.020,
-        'pickup_distance_km': '0.9',
-        'distance_km': '5.1',
-      },
-    ];
   }
 
   @override

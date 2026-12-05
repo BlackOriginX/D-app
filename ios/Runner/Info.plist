@@ -31,7 +31,7 @@
 	<key>NSCameraUsageDescription</key>
 	<string>We need your camera to verify your identity.</string>
 	<key>NSMicrophoneUsageDescription</key>
-	<string>The camera component of Torkk may ask for microphone access. Torkk does not record audio.</string>
+	<string>Torkk uses the microphone so you can talk to your customer on in-app voice calls.</string>
 	<key>UIBackgroundModes</key>
 	<array>
 		<string>remote-notification</string>

@@ -1,3 +1,4 @@
+import 'package:rider_app/driver_features/rides/screens/voice_call_screen.dart';
 import 'package:rider_app/common/widgets/sheet_with_sos.dart';
 import 'package:rider_app/common/utils/translations.dart';
 import 'dart:async';
@@ -17,6 +18,7 @@ import 'package:rider_app/common/theme/app_typography.dart';
 import 'package:rider_app/common/utils/screen_utils.dart';
 import 'package:rider_app/driver_features/dashboard/ride_details_loading_dialog.dart';
 import 'package:rider_app/driver_features/rides/ride_payment_flow.dart';
+import 'package:rider_app/driver_features/rides/screens/call_contact_selection_screen.dart';
 import 'package:rider_app/driver_features/rides/widgets/passenger_gender_bubbles.dart';
 import 'package:rider_app/service/driver_api_service.dart';
 import 'package:rider_app/driver_features/profile/screens/tickets_screen.dart';
@@ -252,9 +254,9 @@ class _RideFlowScreenState extends State<RideFlowScreen> {
     }
     if (!_callsApi) {
       print(
-        '[DEBUG CANCEL RIDE] SKIPPED API (sample ride or empty phone), closing',
+        '[DEBUG CANCEL RIDE] SKIPPED API (missing ride ID or driver phone), closing',
       );
-      _endTracking('cancelled (sample)');
+      _endTracking('cancelled without API');
       _close();
       return;
     }
@@ -285,11 +287,8 @@ class _RideFlowScreenState extends State<RideFlowScreen> {
     return id is int ? id : int.tryParse('$id');
   }
 
-  bool get _isSample => _rideId == 9901 || _rideId == 9902;
-
-  /// Sample rides (ids 9901/9902) are local only; skip the backend for them.
   bool get _callsApi =>
-      _rideId != null && !_isSample && widget.driverPhone.isNotEmpty;
+      _rideId != null && widget.driverPhone.isNotEmpty;
 
   String _text(List<String> keys, String fallback) {
     for (final key in keys) {
@@ -399,7 +398,7 @@ class _RideFlowScreenState extends State<RideFlowScreen> {
       if (!_callsApi) {
         debugPrint(
           '[RIDE API] accept-ride SKIPPED: rideId=$_rideId '
-          'driverPhone="${widget.driverPhone}" (sample ride or empty phone)',
+          'driverPhone="${widget.driverPhone}" (missing ride ID or phone)',
         );
       }
       if (_callsApi) {
@@ -442,7 +441,7 @@ class _RideFlowScreenState extends State<RideFlowScreen> {
       });
     } else {
       debugPrint(
-        '[RIDE API] start-ride SKIPPED: rideId=$_rideId driverPhone="${widget.driverPhone}"',
+        '[RIDE API] start-ride SKIPPED: missing ride ID or driver phone',
       );
     }
     _go(_Phase.otp);
@@ -551,9 +550,50 @@ class _RideFlowScreenState extends State<RideFlowScreen> {
     }
   }
 
-  /// Opens the phone's dialer with the customer's number, ready to call.
+  /// Select a ride contact before opening the phone's dialer.
   Future<void> _callCustomer() async {
-    final number = _customerPhone.replaceAll(RegExp(r'[^0-9+]'), '');
+    if (await openAppCall(
+      context,
+      rideId: int.tryParse('${_rideId ?? ''}'),
+      customerName: _customerName,
+    )) {
+      return;
+    }
+    if (!mounted) return;
+    final phone = _customerPhone;
+    final actualCustomerPhone = _text([
+      'actual_customer_phone',
+      'actual_phone',
+      'passenger_phone',
+      'rider_phone',
+      'user_phone',
+    ], phone);
+    final nextStopPhone = _text([
+      'next_stop_customer_phone',
+      'next_customer_phone',
+      'receiver_phone',
+    ], phone);
+    final selectedPhone = await Navigator.of(context).push<String>(
+      MaterialPageRoute<String>(
+        builder: (_) => CallContactSelectionScreen(
+          customerName: _customerName,
+          riderId: _riderId,
+          bookingReference: _text([
+            'booking_reference',
+            'booking_ref',
+            'reference',
+            'booking_id',
+          ], 'TORK#${_rideId ?? ''}'),
+          contacts: [
+            CallContact(label: 'Booking Customer', phone: phone),
+            CallContact(label: 'Actual Customer', phone: actualCustomerPhone),
+            CallContact(label: 'Next Stop Customer', phone: nextStopPhone),
+          ],
+        ),
+      ),
+    );
+    if (selectedPhone == null) return;
+    final number = selectedPhone.replaceAll(RegExp(r'[^0-9+]'), '');
     debugPrint('[RIDE FLOW] call customer: number="$number"');
     if (number.isEmpty) {
       _toast('Customer phone not available');

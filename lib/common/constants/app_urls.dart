@@ -108,7 +108,7 @@ class AppUrls {
   static const String supportCategories = '$apiBase/driver/support/categories';
   static String supportProblems(String categoryId) =>
       '$supportCategories/${Uri.encodeComponent(categoryId)}/problems';
-  static const String supportTickets = '$apiBase/driver/support/tickets';
+  static const String supportTickets = '$apiBase/support/tickets';
   static String supportTicket(String ticketId) =>
       '$supportTickets/${Uri.encodeComponent(ticketId)}';
   static String supportTicketFollowUp(String ticketId) =>
@@ -120,6 +120,13 @@ class AppUrls {
       '$apiBase/driver/profile?phone=${Uri.encodeComponent(phone)}';
 
   static const String payoutSummary = '$apiBase/driver/payouts/summary';
+  static const String voiceCalls = '$apiBase/v1/voice/calls';
+  static String voiceCall(String callId, [String action = '']) =>
+      '$voiceCalls/${Uri.encodeComponent(callId)}'
+      '${action.isEmpty ? '' : '/$action'}';
+  static const String walletAddMoney = '$apiBase/driver/wallet/add-money';
+  static const String walletVerifyPayment =
+      '$apiBase/driver/wallet/verify-payment';
   static const String walletWithdraw = '$apiBase/driver/wallet/withdraw';
   static const String walletWithdrawals = '$apiBase/driver/wallet/withdrawals';
 
