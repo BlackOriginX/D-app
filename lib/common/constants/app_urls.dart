@@ -105,7 +105,7 @@ class AppUrls {
   static const String sosStop = '$apiBase/safety/stop-sos';
 
   // Support tickets
-  static const String supportCategories = '$apiBase/driver/support/categories';
+  static const String supportCategories = '$apiBase/support/categories';
   static String supportProblems(String categoryId) =>
       '$supportCategories/${Uri.encodeComponent(categoryId)}/problems';
   static const String supportTickets = '$apiBase/support/tickets';
