@@ -65,18 +65,28 @@ Future<String?> launchDigilocker(BuildContext context) async {
       context: context,
       barrierDismissible: false,
       builder: (dialogContext) {
+        var closed = false;
+        // DigiLocker finishes by redirecting to the return URL. Close the
+        // dialog as soon as any navigation/redirect reaches it.
+        void finishIfReturnUrl(String url) {
+          if (closed || !_isDigilockerReturnUrl(url)) return;
+          closed = true;
+          if (dialogContext.mounted) Navigator.of(dialogContext).pop(true);
+        }
+
         final controller = WebViewController()
           ..setJavaScriptMode(JavaScriptMode.unrestricted)
           ..setNavigationDelegate(
             NavigationDelegate(
               onNavigationRequest: (request) {
-                final uri = Uri.tryParse(request.url);
-                if (uri?.scheme == 'https' && uri?.host == 'google.com') {
-                  Navigator.of(dialogContext).pop(true);
+                if (_isDigilockerReturnUrl(request.url)) {
+                  finishIfReturnUrl(request.url);
                   return NavigationDecision.prevent;
                 }
                 return NavigationDecision.navigate;
               },
+              onPageStarted: finishIfReturnUrl,
+              onUrlChange: (change) => finishIfReturnUrl(change.url ?? ''),
             ),
           )
           ..loadRequest(Uri.parse(url));
@@ -113,6 +123,18 @@ Future<String?> launchDigilocker(BuildContext context) async {
     session.touch();
     return 'Network error: $e';
   }
+}
+
+/// True when [url] is the page DigiLocker sends the user to after authorising
+/// (google.com / www.google.com, or the backend callback on torkk.in).
+bool _isDigilockerReturnUrl(String url) {
+  final uri = Uri.tryParse(url);
+  if (uri == null || uri.host.isEmpty) return false;
+  final host = uri.host.toLowerCase();
+  return host == 'google.com' ||
+      host == 'www.google.com' ||
+      host == 'torkk.in' ||
+      host.endsWith('.torkk.in');
 }
 
 Future<String?> _download() async {

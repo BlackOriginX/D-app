@@ -119,11 +119,13 @@ class AadhaarVerificationFlowState extends State<AadhaarVerificationFlow> {
         onBack: () => show(AadhaarFlowPage.digilocker),
         ticking: _ticking,
         onTickingFinished: () {
+          // All 4 steps are done: leave the flow and go back to KYC.
           setState(() {
             _ticking = false;
             _page = AadhaarFlowPage.verified;
           });
           widget.onSuccessPlayed();
+          widget.onVerified();
         },
       ),
       AadhaarFlowPage.verified => IdentityVerifiedScreen(
