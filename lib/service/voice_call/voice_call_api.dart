@@ -1,5 +1,7 @@
+import 'dart:async';
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart';
 import 'package:rider_app/common/constants/app_urls.dart';
 import 'package:rider_app/service/api_client.dart';
 
@@ -33,7 +35,25 @@ class VoiceCallApi {
       'booking_type': 'ride',
       'booking_id': rideId,
     });
-    return _session(data, '${data['call_id'] ?? ''}');
+    final session = _session(data, '${data['call_id'] ?? ''}');
+    // Not awaited: the driver joins the room without waiting for the push.
+    unawaited(notify(rideId, session.callId));
+    return session;
+  }
+
+  /// Sends the incoming-call push to the customer. A failure is only logged,
+  /// so it never drops a call that has already started.
+  Future<void> notify(int rideId, String callId) async {
+    try {
+      final data = await _send('POST', '${AppUrls.voiceCalls}/notify', {
+        'booking_type': 'ride',
+        'booking_id': rideId,
+        'call_id': callId,
+      });
+      debugPrint('[VOICE] notify ok: delivery=${data['delivery']}');
+    } catch (e) {
+      debugPrint('[VOICE] notify failed: $e');
+    }
   }
 
   /// Answers an incoming call. Used once the incoming-call push exists.
