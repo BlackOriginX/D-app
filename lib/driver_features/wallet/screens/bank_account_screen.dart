@@ -120,7 +120,7 @@ class _BankAccountScreenState extends State<BankAccountScreen> {
                                   ? 'Not added'
                                   : _details.bankName,
                               style: AppTypography.bold.copyWith(
-                                fontSize: 14,
+                                fontSize: 16,
                                 height: 1.3,
                                 letterSpacing: -0.2,
                               ),
