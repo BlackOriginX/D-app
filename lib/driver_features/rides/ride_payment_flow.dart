@@ -1,9 +1,8 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
-
-import 'package:rider_app/common/constants/string_constants.dart';
 
 import 'package:rider_app/driver_features/rides/payment/payment_adjust_page.dart';
 import 'package:rider_app/driver_features/rides/payment/payment_cash_page.dart';
@@ -11,7 +10,10 @@ import 'package:rider_app/driver_features/rides/payment/payment_done_page.dart';
 import 'package:rider_app/driver_features/rides/payment/payment_qr_page.dart';
 import 'package:rider_app/driver_features/rides/payment/payment_result.dart';
 import 'package:rider_app/driver_features/rides/payment/payment_review_page.dart';
+import 'package:rider_app/service/driver_api_service.dart';
 import 'package:rider_app/service/razorpay_service.dart';
+import 'package:rider_app/service/ride_payment_api.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 export 'package:rider_app/driver_features/rides/payment/payment_result.dart';
 
@@ -56,7 +58,6 @@ class _RidePaymentFlowState extends State<RidePaymentFlow> {
   RazorpayQr? _qr;
   bool _qrLoading = true;
   String? _qrError;
-  bool _qrPaid = false;
 
   double _upi = 0;
   double _cash = 0;
@@ -91,7 +92,6 @@ class _RidePaymentFlowState extends State<RidePaymentFlow> {
   @override
   void dispose() {
     _pollTimer?.cancel();
-    _closeQr();
     _received.dispose();
     super.dispose();
   }
@@ -105,17 +105,17 @@ class _RidePaymentFlowState extends State<RidePaymentFlow> {
       _qr = null;
       _qrError = null;
       _qrLoading = true;
-      _qrPaid = false;
     });
     try {
-      final qr = await RazorpayService.createUpiQr(
-        amountRupees: _total,
-        rideId: widget.rideId,
-      );
-      if (!mounted) {
-        RazorpayService.closeQr(qr.id);
-        return;
+      final rideId = int.tryParse(widget.rideId);
+      if (rideId == null) {
+        throw RidePaymentException('Ride is not available for payment');
       }
+      final qr = await RidePaymentApi.createQr(
+        rideId: rideId,
+        amountRupees: _total,
+      );
+      if (!mounted) return;
       setState(() {
         _qr = qr;
         _qrLoading = false;
@@ -137,22 +137,7 @@ class _RidePaymentFlowState extends State<RidePaymentFlow> {
     if (_polling || qr == null || _step != _Step.qr) return;
     _polling = true;
     try {
-      final status = await RazorpayService.fetchQrStatus(qr.id);
-      if (!mounted || _step != _Step.qr) return;
-      if (status.receivedPaise >= qr.amountPaise) {
-        _pollTimer?.cancel();
-        _qrPaid = true;
-        _setAmounts(upi: _total);
-        _show(_Step.review);
-      } else if (status.receivedPaise > 0) {
-        _pollTimer?.cancel();
-        _upi = status.receivedPaise / 100;
-        _remainingByCash = true;
-        _show(_Step.adjust);
-      } else if (status.isClosed) {
-        _pollTimer?.cancel();
-        setState(() => _qrError = AppStrings.payQrFailed);
-      }
+      await _pollServer();
     } catch (e) {
       debugPrint('[RAZORPAY] poll failed: $e');
     } finally {
@@ -160,10 +145,31 @@ class _RidePaymentFlowState extends State<RidePaymentFlow> {
     }
   }
 
-  /// Closes the QR if nobody paid on it (cash chosen, or the driver left).
-  void _closeQr() {
-    final qr = _qr;
-    if (qr != null && !_qrPaid) RazorpayService.closeQr(qr.id);
+  /// For a QR made by the server: the ride on the server gets a transaction id
+  /// (or a paid status) once the rider pays, so the ride is read every few
+  /// seconds. The paid amount is not sent, so a payment counts as the full fare.
+  Future<void> _pollServer() async {
+    final rideId = int.tryParse(widget.rideId);
+    if (rideId == null) return;
+    final prefs = await SharedPreferences.getInstance();
+    final response = await DriverApiService.fetchRideDetailResponse(
+      rideId: rideId,
+      driverPhone: prefs.getString('user_phone') ?? '',
+    );
+    if (!mounted || _step != _Step.qr || response.statusCode != 200) return;
+    final body = jsonDecode(response.body);
+    final data = body is Map && body['ride'] is Map ? body['ride'] : body;
+    if (data is! Map) return;
+    final txn = '${data['transaction_id'] ?? ''}'.trim();
+    final paidStatus = '${data['payment_status'] ?? ''}'.toLowerCase();
+    final paid =
+        (txn.isNotEmpty && txn.toUpperCase() != 'CASH') ||
+        const {'paid', 'success', 'captured', 'completed'}.contains(paidStatus);
+    if (paid) {
+      _pollTimer?.cancel();
+      _setAmounts(upi: _total);
+      _show(_Step.review);
+    }
   }
 
   void _setAmounts({
@@ -185,7 +191,6 @@ class _RidePaymentFlowState extends State<RidePaymentFlow> {
 
   void _openCash({required _Step back, double upi = 0}) {
     _pollTimer?.cancel();
-    if (_step == _Step.qr) _closeQr();
     _upi = upi;
     _cashBack = back;
     _settle = null;
@@ -225,7 +230,6 @@ class _RidePaymentFlowState extends State<RidePaymentFlow> {
     switch (_step) {
       case _Step.qr:
         _pollTimer?.cancel();
-        _closeQr();
         widget.onBack();
       case _Step.cash:
         _cashBack == _Step.qr ? _backToQr() : _show(_cashBack);

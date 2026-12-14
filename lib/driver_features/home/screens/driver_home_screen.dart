@@ -18,6 +18,7 @@ import 'package:audioplayers/audioplayers.dart';
 import 'package:rider_app/service/fcm_service.dart';
 import 'package:rider_app/service/driver_api_service.dart';
 import 'package:rider_app/service/ride_alert_service.dart';
+import 'package:rider_app/service/ride_picture_in_picture_service.dart';
 import 'package:rider_app/service/location_permission_flow.dart';
 import 'package:rider_app/common/widgets/online_location_consent_dialog.dart';
 import 'package:rider_app/common/utils/translations.dart';
@@ -38,6 +39,7 @@ import 'package:rider_app/driver_features/notifications/screens/driver_notificat
 import 'package:rider_app/driver_features/parcels/parcel_coming_soon_screen.dart';
 import '../widgets/widgets.dart';
 import 'package:rider_app/common/theme/torkk_colors.dart';
+import 'package:rider_app/common/widgets/t_text.dart';
 
 export '../widgets/widgets.dart';
 part 'driver_home_screen_sections.dart';
@@ -54,6 +56,7 @@ class DriverHomeScreen extends StatefulWidget {
 class _DriverHomeScreenState extends State<DriverHomeScreen> {
   final GlobalKey<ScaffoldState> _scaffoldKey = GlobalKey<ScaffoldState>();
   bool _isOnline = false;
+  bool _isInPipMode = false;
   final bool _wantsRides = true;
   final bool _wantsParcels = true;
   Timer? _pollingTimer;
@@ -170,6 +173,11 @@ class _DriverHomeScreenState extends State<DriverHomeScreen> {
   @override
   void initState() {
     super.initState();
+    RidePictureInPictureService.initialize();
+    _isInPipMode = RidePictureInPictureService.isInPictureInPicture.value;
+    RidePictureInPictureService.isInPictureInPicture.addListener(
+      _onPictureInPictureChanged,
+    );
     _rideAlertPlayer.setReleaseMode(ReleaseMode.stop);
     _initHomePuckIcon();
     _loadDriverPhone();
@@ -177,10 +185,19 @@ class _DriverHomeScreenState extends State<DriverHomeScreen> {
 
   @override
   void dispose() {
+    RidePictureInPictureService.isInPictureInPicture.removeListener(
+      _onPictureInPictureChanged,
+    );
     _stopPolling();
     _stopRealtimeLocationStream();
     _rideAlertPlayer.dispose();
     super.dispose();
+  }
+
+  void _onPictureInPictureChanged() {
+    final isInPip = RidePictureInPictureService.isInPictureInPicture.value;
+    if (!mounted || _isInPipMode == isInPip) return;
+    setState(() => _isInPipMode = isInPip);
   }
 
   Future<void> _loadDriverPhone() async {
@@ -545,7 +562,7 @@ class _DriverHomeScreenState extends State<DriverHomeScreen> {
     if (!mounted) return;
     ScaffoldMessenger.of(
       context,
-    ).showSnackBar(SnackBar(content: Text(message)));
+    ).showSnackBar(SnackBar(content: TText(message)));
   }
 
   /// Turns lat/lng into a readable address for the location card. Skips the
@@ -667,7 +684,7 @@ class _DriverHomeScreenState extends State<DriverHomeScreen> {
     if (!_wantsRides && !_wantsParcels) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('Please select at least one service to go online.'),
+          content: TText('Please select at least one service to go online.'),
           backgroundColor: Colors.red,
         ),
       );
@@ -739,56 +756,6 @@ class _DriverHomeScreenState extends State<DriverHomeScreen> {
     }
   }
 
-  void _simulateTestRide() {
-    setState(() {
-      _rides = [
-        {
-          'id': 9901,
-          'status': 'requested',
-          'estimated_fare': 72.98,
-          'bonus': 17.0,
-          'customer_name': 'Manish Kumar',
-          'customer_rating': '4.9',
-          'passenger_gender': 'Male',
-          'male_passengers': 1,
-          'female_passengers': 0,
-          'passenger_count': 1,
-          'pickup_address': 'Arya Nagar, East Delhi, Delhi',
-          'drop_address': 'Preet Vihar, East Delhi, Delhi',
-          'pickup_lat': (_currentPosition?.latitude ?? 28.6328) + 0.003,
-          'pickup_lng': (_currentPosition?.longitude ?? 77.2197) + 0.003,
-          'drop_lat': (_currentPosition?.latitude ?? 28.6328) + 0.015,
-          'drop_lng': (_currentPosition?.longitude ?? 77.2197) + 0.015,
-          'pickup_distance_km': '0.3',
-          'distance_km': '1.9',
-        },
-        {
-          'id': 9902,
-          'status': 'requested',
-          'is_parcel': true,
-          'item_category': 'Electronics',
-          'item_weight': 'Under 5kg',
-          'item_notes': 'Handle with care, fragile item.',
-          'estimated_fare': 120.50,
-          'bonus': 20.0,
-          'customer_name': 'Fatima Sheikh', // Used as generic sender for now
-          'sender_name': 'Fatima Sheikh',
-          'sender_phone': '+91 98765 43211',
-          'receiver_name': 'Ramesh Bhai',
-          'receiver_phone': '+91 99999 11111',
-          'pickup_address': 'GTB, Civil Lines, Delhi',
-          'drop_address': 'Connaught Place, Delhi',
-          'pickup_lat': (_currentPosition?.latitude ?? 28.6328) + 0.008,
-          'pickup_lng': (_currentPosition?.longitude ?? 77.2197) + 0.004,
-          'drop_lat': (_currentPosition?.latitude ?? 28.6328) + 0.035,
-          'drop_lng': (_currentPosition?.longitude ?? 77.2197) + 0.020,
-          'pickup_distance_km': '0.9',
-          'distance_km': '5.1',
-        },
-      ];
-    });
-  }
-
   @override
   Widget build(BuildContext context) {
     // Position can already be known (e.g. fetched before this screen built), so
@@ -823,33 +790,35 @@ class _DriverHomeScreenState extends State<DriverHomeScreen> {
           child: Scaffold(
             key: _scaffoldKey,
             backgroundColor: context.torkk.background,
-            bottomNavigationBar: CircularBottomNav(
-              currentIndex: _currentIndex,
-              onAiChat: () {
-                Navigator.of(context).push(
-                  MaterialPageRoute<void>(
-                    builder: (_) => const DriverLiveChatScreen(),
+            bottomNavigationBar: _isInPipMode
+                ? null
+                : CircularBottomNav(
+                    currentIndex: _currentIndex,
+                    onAiChat: () {
+                      Navigator.of(context).push(
+                        MaterialPageRoute<void>(
+                          builder: (_) => const DriverLiveChatScreen(),
+                        ),
+                      );
+                    },
+                    onItemSelected: (idx) {
+                      // Parcel tab (index 2): coming soon for now, so don't switch tabs.
+                      if (idx == 2) {
+                        Navigator.of(context).push(
+                          MaterialPageRoute<void>(
+                            builder: (_) => const ParcelComingSoonScreen(),
+                          ),
+                        );
+                        return;
+                      }
+                      setState(() {
+                        _currentIndex = idx;
+                        // All tabs are built once at startup, so rebuild the profile
+                        // tab on every open to run its profile API call again.
+                        if (idx == 4) _profileOpenCount++;
+                      });
+                    },
                   ),
-                );
-              },
-              onItemSelected: (idx) {
-                // Parcel tab (index 2): coming soon for now, so don't switch tabs.
-                if (idx == 2) {
-                  Navigator.of(context).push(
-                    MaterialPageRoute<void>(
-                      builder: (_) => const ParcelComingSoonScreen(),
-                    ),
-                  );
-                  return;
-                }
-                setState(() {
-                  _currentIndex = idx;
-                  // All tabs are built once at startup, so rebuild the profile
-                  // tab on every open to run its profile API call again.
-                  if (idx == 4) _profileOpenCount++;
-                });
-              },
-            ),
             body: Stack(
               children: [
                 IndexedStack(

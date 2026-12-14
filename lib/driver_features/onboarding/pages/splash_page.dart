@@ -31,19 +31,21 @@ class SplashPage extends StatelessWidget {
         AccentChanged(isPink: gender == AppStrings.genderFemale),
       );
       _session.gender = gender;
-      // Location check, then home (Coming Soon outside Delhi NCR).
-      final blocked = await openHomeIfServiceable(context);
-      // Back from Coming Soon: nothing to show on the splash, so go to login.
-      if (blocked && context.mounted) context.go(AppRoutes.login);
-      // To open home without the location check (testing outside Delhi NCR):
-      // comment the 3 lines above and uncomment the block below.
-      // context.go(
-      //   gender == AppStrings.genderFemale
-      //       ? AppRoutes.dashboardFemale
-      //       : AppRoutes.dashboardMale,
-      // );
+      // ===== PRODUCTION (off): location check, then home (Coming Soon outside Delhi NCR) =====
+      // final blocked = await openHomeIfServiceable(context);
+      // // Back from Coming Soon: nothing to show on the splash, so go to login.
+      // if (blocked && context.mounted) context.go(AppRoutes.login);
+      // ===== TESTING: skip the Delhi NCR location check =====
+      context.go(
+        gender == AppStrings.genderFemale
+            ? AppRoutes.dashboardFemale
+            : AppRoutes.dashboardMale,
+      );
       return;
     }
+    // Not logged in (first launch, killed app, cleared storage, logout):
+    // onboarding and login use the purple accent.
+    context.read<ThemeBloc>().add(const AccentNeutral());
     final where = await KycResume.destination();
     final phone = await KycResume.savedPhone();
     if (phone.isNotEmpty) _session.phone.text = phone;

@@ -1,13 +1,13 @@
 {
   "project_info": {
-    "project_number": "104483179868",
-    "project_id": "torkk-24983",
-    "storage_bucket": "torkk-24983.firebasestorage.app"
+    "project_number": "899946441492",
+    "project_id": "torkk-1",
+    "storage_bucket": "torkk-1.firebasestorage.app"
   },
   "client": [
     {
       "client_info": {
-        "mobilesdk_app_id": "1:104483179868:android:63865ec90b434e0b9a0599",
+        "mobilesdk_app_id": "1:899946441492:android:8d9a2f01e4337b8b5a3001",
         "android_client_info": {
           "package_name": "com.blackoriginx.torkkdriver"
         }
@@ -15,10 +15,7 @@
       "oauth_client": [],
       "api_key": [
         {
-          "current_key": "AIzaSyBz9riTLH6PnVDAX_Xwkgqze4bpk0YIltM"
-        },
-        {
-          "current_key": "AIzaSyDNrwlxB3gaotCANgyy2Q7hVi5K3JsqqBk"
+          "current_key": "AIzaSyDGu0z5YNXpOKjtxzdlPbKdpzg_rPwpdYM"
         }
       ],
       "services": {
@@ -29,7 +26,7 @@
     },
     {
       "client_info": {
-        "mobilesdk_app_id": "1:104483179868:android:8a8f14f07802b25c9a0599",
+        "mobilesdk_app_id": "1:899946441492:android:75d500a04f873c4f5a3001",
         "android_client_info": {
           "package_name": "com.torkk.app"
         }
@@ -37,10 +34,7 @@
       "oauth_client": [],
       "api_key": [
         {
-          "current_key": "AIzaSyBz9riTLH6PnVDAX_Xwkgqze4bpk0YIltM"
-        },
-        {
-          "current_key": "AIzaSyDNrwlxB3gaotCANgyy2Q7hVi5K3JsqqBk"
+          "current_key": "AIzaSyDGu0z5YNXpOKjtxzdlPbKdpzg_rPwpdYM"
         }
       ],
       "services": {

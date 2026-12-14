@@ -30,14 +30,19 @@
 	<true/>
 	<key>NSCameraUsageDescription</key>
 	<string>We need your camera to verify your identity.</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>Torkk uses the microphone so you can talk to your customer on in-app voice calls.</string>
+	<key>UIBackgroundModes</key>
+	<array>
+		<string>remote-notification</string>
+		<string>location</string>
+	</array>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>We need your photos so you can upload your documents.</string>
 	<key>NSLocationAlwaysAndWhenInUseUsageDescription</key>
 	<string>We need your location to track rides accurately.</string>
 	<key>NSLocationAlwaysUsageDescription</key>
 	<string>We need your location in background to keep you online for rides.</string>
-	<key>NSLocationWhenInUseUsageDescription</key>
-	<string>We need your location to show available rides nearby.</string>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>

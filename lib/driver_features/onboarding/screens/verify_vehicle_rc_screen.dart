@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:rider_app/common/utils/translations.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -50,6 +51,7 @@ class _VerifyVehicleRcScreenState extends State<VerifyVehicleRcScreen> {
   String? _frontPath;
   String? _backPath;
   VehicleRcDetails? _details;
+  String? _rcError;
   final _numberController = TextEditingController();
 
   @override
@@ -176,6 +178,7 @@ class _VerifyVehicleRcScreenState extends State<VerifyVehicleRcScreen> {
       if (!mounted) return;
       setState(() {
         _verifying = false;
+        _rcError = e is RcVerificationException ? e.message : null;
         _page = _RcPage.unclear;
       });
     }
@@ -186,8 +189,14 @@ class _VerifyVehicleRcScreenState extends State<VerifyVehicleRcScreen> {
     return switch (_page) {
       _RcPage.form => _form(context),
       _RcPage.unclear => DocumentValidationScreen(
-        title: AppStrings.documentUnclear,
-        message: AppStrings.documentUnclearHint,
+        // No photos are sent for the RC any more, only the number, so the
+        // "document is unclear / retake photo" wording does not apply.
+        title: 'Vehicle RC could not be verified',
+        message:
+            (_rcError != null && _rcError != 'Verification Failed.')
+            ? _rcError!
+            : 'Please check the registration number and try again.',
+        retryLabel: 'Try again',
         onBack: () => _go(_RcPage.form),
         onHelp: widget.onHelp,
         onRetake: () => _go(_RcPage.form),
@@ -213,57 +222,58 @@ class _VerifyVehicleRcScreenState extends State<VerifyVehicleRcScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            KycRequiredLabel(AppStrings.registrationNumber),
+            KycRequiredLabel(AppTranslations.t('Plate Number')),
             SizedBox(height: context.h(8)),
             AppTextField(
               controller: _numberController,
-              hintText: AppStrings.registrationNumber,
+              hintText: 'Plate Number',
               onChanged: (_) => setState(() {}),
             ),
-            SizedBox(height: context.h(16)),
-            KycRequiredLabel(AppStrings.rcDocument),
-            SizedBox(height: context.h(4)),
-            TText(
-              AppStrings.rcDocumentHint,
-              style: AppTypography.regular.copyWith(
-                fontSize: 12,
-                color: context.torkk.textSecondary,
-              ),
-            ),
-            SizedBox(height: context.h(10)),
-            Row(
-              children: [
-                Expanded(
-                  child: _RcUploadTile(
-                    label: AppStrings.frontSide,
-                    icon: Icons.description_outlined,
-                    imagePath: _frontPath,
-                    reading: _readingFront,
-                    onTap: () => _pickSide(front: true),
-                  ),
-                ),
-                SizedBox(width: context.w(12)),
-                Expanded(
-                  child: _RcUploadTile(
-                    label: AppStrings.backSide,
-                    icon: Icons.badge_outlined,
-                    imagePath: _backPath,
-                    reading: _readingBack,
-                    onTap: () => _pickSide(front: false),
-                  ),
-                ),
-              ],
-            ),
-            SizedBox(height: context.h(14)),
-            OnboardingInfoBanner(message: AppStrings.rcClearHint),
+            // RC front / back photo upload is hidden for now: the verify-rc
+            // API only takes the registration number. Uncomment to bring it back
+            // (and add the photo checks back to `enabled` below).
+            // SizedBox(height: context.h(16)),
+            // KycRequiredLabel(AppStrings.rcDocument),
+            // SizedBox(height: context.h(4)),
+            // TText(
+            //   AppStrings.rcDocumentHint,
+            //   style: AppTypography.regular.copyWith(
+            //     fontSize: 12,
+            //     color: context.torkk.textSecondary,
+            //   ),
+            // ),
+            // SizedBox(height: context.h(10)),
+            // Row(
+            //   children: [
+            //     Expanded(
+            //       child: _RcUploadTile(
+            //         label: AppStrings.frontSide,
+            //         icon: Icons.description_outlined,
+            //         imagePath: _frontPath,
+            //         reading: _readingFront,
+            //         onTap: () => _pickSide(front: true),
+            //       ),
+            //     ),
+            //     SizedBox(width: context.w(12)),
+            //     Expanded(
+            //       child: _RcUploadTile(
+            //         label: AppStrings.backSide,
+            //         icon: Icons.badge_outlined,
+            //         imagePath: _backPath,
+            //         reading: _readingBack,
+            //         onTap: () => _pickSide(front: false),
+            //       ),
+            //     ),
+            //   ],
+            // ),
+            // SizedBox(height: context.h(14)),
+            // OnboardingInfoBanner(message: AppStrings.rcClearHint),
             SizedBox(height: context.h(24)),
             UnifiedButton(
               label: AppStrings.continueAction,
               isLoading: _verifying,
-              enabled:
-                  _frontPath != null &&
-                  _backPath != null &&
-                  _numberController.text.trim().isNotEmpty,
+              // enabled: _frontPath != null && _backPath != null && ... (photos off)
+              enabled: _numberController.text.trim().isNotEmpty,
               onPressed: _continueFromForm,
             ),
           ],

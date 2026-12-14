@@ -1,3 +1,4 @@
+import 'package:rider_app/driver_features/rides/screens/voice_call_screen.dart';
 import 'package:rider_app/common/widgets/sheet_with_sos.dart';
 import 'package:rider_app/common/utils/translations.dart';
 import 'dart:async';
@@ -17,6 +18,7 @@ import 'package:rider_app/common/theme/app_typography.dart';
 import 'package:rider_app/common/utils/screen_utils.dart';
 import 'package:rider_app/driver_features/dashboard/ride_details_loading_dialog.dart';
 import 'package:rider_app/driver_features/rides/ride_payment_flow.dart';
+import 'package:rider_app/driver_features/rides/screens/call_contact_selection_screen.dart';
 import 'package:rider_app/driver_features/rides/widgets/passenger_gender_bubbles.dart';
 import 'package:rider_app/service/driver_api_service.dart';
 import 'package:rider_app/driver_features/profile/screens/tickets_screen.dart';
@@ -24,6 +26,10 @@ import 'package:rider_app/common/theme/torkk_colors.dart';
 import 'package:rider_app/common/widgets/t_text.dart';
 import 'package:rider_app/common/maps/live_map.dart';
 import 'package:rider_app/common/maps/route_service.dart';
+import 'package:rider_app/service/ride_tracking/ride_tracking_controller.dart';
+import 'package:rider_app/service/ride_tracking/ride_progress.dart';
+import 'package:rider_app/service/ride_tracking/tracked_fix.dart';
+import 'package:rider_app/service/ride_picture_in_picture_service.dart';
 
 part 'ride_flow_screen_parts/ride_otp_boxes.dart';
 part 'ride_flow_screen_parts/ride_otp_boxes_state.dart';
@@ -84,6 +90,7 @@ class _RideFlowScreenState extends State<RideFlowScreen> {
   };
   late Map<String, dynamic> _ride = Map<String, dynamic>.from(widget.ride);
   bool _busy = false;
+  bool _isInPipMode = false;
   double _earnings = 0;
   int _offer = 28;
   int _wait = 133;
@@ -103,6 +110,15 @@ class _RideFlowScreenState extends State<RideFlowScreen> {
   @override
   void initState() {
     super.initState();
+    RidePictureInPictureService.initialize();
+    _isInPipMode = RidePictureInPictureService.isInPictureInPicture.value;
+    RidePictureInPictureService.isInPictureInPicture.addListener(
+      _onPictureInPictureChanged,
+    );
+    // A ride resumed after a restart keeps its live tracking and ride card.
+    if (_phase == _Phase.toPickup || _phase == _Phase.active) {
+      _trackRide(_phase);
+    }
     _timer = Timer.periodic(const Duration(seconds: 1), (_) {
       if (!mounted) return;
       setState(() {
@@ -149,11 +165,20 @@ class _RideFlowScreenState extends State<RideFlowScreen> {
 
   @override
   void dispose() {
+    RidePictureInPictureService.isInPictureInPicture.removeListener(
+      _onPictureInPictureChanged,
+    );
     _timer?.cancel();
     _navTimer?.cancel();
     _otp.dispose();
     _comment.dispose();
     super.dispose();
+  }
+
+  void _onPictureInPictureChanged() {
+    final isInPip = RidePictureInPictureService.isInPictureInPicture.value;
+    if (!mounted || _isInPipMode == isInPip) return;
+    setState(() => _isInPipMode = isInPip);
   }
 
   void _go(_Phase phase) {
@@ -196,17 +221,74 @@ class _RideFlowScreenState extends State<RideFlowScreen> {
 
   void _close() => widget.onClose();
 
+  /// Live tracking + ongoing ride card for this ride (idempotent).
+  void _trackRide(_Phase phase) {
+    final id = _rideId;
+    if (id == null) return;
+    final toDrop = phase == _Phase.active || phase == _Phase.drop;
+    unawaited(
+      RideTrackingController.instance.start(
+        rideId: id,
+        leg: toDrop ? RideLeg.toDrop : RideLeg.toPickup,
+        destination: toDrop ? _dropPoint : _pickupPoint,
+        customerName: _customerName,
+      ),
+    );
+  }
+
+  /// The ride is over (cancelled / completed): stop GPS, the ride card and
+  /// the "no distractions" mode right away.
+  void _endTracking(String reason) =>
+      unawaited(RideTrackingController.instance.stop(reason: reason));
+
+  /// "Cancel Ride" in the cancel sheet: tells the backend, then closes the
+  /// flow. If the call fails the ride stays open and an error is shown.
+  Future<void> _cancelRide() async {
+    print(
+      '[DEBUG CANCEL RIDE] 2. _cancelRide started: busy=$_busy rideId=$_rideId '
+      'phone="${widget.driverPhone}" callsApi=$_callsApi',
+    );
+    if (_busy) {
+      print('[DEBUG CANCEL RIDE] STOPPED: _busy is true');
+      return;
+    }
+    if (!_callsApi) {
+      print(
+        '[DEBUG CANCEL RIDE] SKIPPED API (missing ride ID or driver phone), closing',
+      );
+      _endTracking('cancelled without API');
+      _close();
+      return;
+    }
+    setState(() => _busy = true);
+    try {
+      await DriverApiService.cancelRide(
+        rideId: _rideId!,
+        driverPhone: widget.driverPhone,
+      );
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.remove('active_ride_id');
+      await prefs.remove('active_ride_picked_up');
+      _endTracking('cancelled');
+      if (!mounted) return;
+      setState(() => _busy = false);
+      _close();
+    } catch (e) {
+      print('[DEBUG CANCEL RIDE] 3. FAILED: $e');
+      if (!mounted) return;
+      setState(() => _busy = false);
+      _toast(_errorText(e));
+    }
+  }
+
   // ----- ride data -----
   int? get _rideId {
     final id = _ride['id'];
     return id is int ? id : int.tryParse('$id');
   }
 
-  bool get _isSample => _rideId == 9901 || _rideId == 9902;
-
-  /// Sample rides (ids 9901/9902) are local only; skip the backend for them.
   bool get _callsApi =>
-      _rideId != null && !_isSample && widget.driverPhone.isNotEmpty;
+      _rideId != null && widget.driverPhone.isNotEmpty;
 
   String _text(List<String> keys, String fallback) {
     for (final key in keys) {
@@ -237,13 +319,15 @@ class _RideFlowScreenState extends State<RideFlowScreen> {
     return AppAssets.cab;
   }
 
-  /// Masked number issued by the backend for this ride. The driver never sees
-  /// the customer's real number, and the customer never sees the driver's.
-  String get _virtualNumber => _text([
-    'virtual_number',
-    'masked_number',
-    'proxy_number',
-    'call_number',
+  /// The customer's phone number, as sent with the ride. (Virtual / masked
+  /// numbers are not used for now; the real number is dialled.)
+  String get _customerPhone => _text([
+    'customer_phone',
+    'user_phone',
+    'passenger_phone',
+    'rider_phone',
+    'phone',
+    'sender_phone',
   ], '');
 
   /// Amount to collect from the rider.
@@ -314,7 +398,7 @@ class _RideFlowScreenState extends State<RideFlowScreen> {
       if (!_callsApi) {
         debugPrint(
           '[RIDE API] accept-ride SKIPPED: rideId=$_rideId '
-          'driverPhone="${widget.driverPhone}" (sample ride or empty phone)',
+          'driverPhone="${widget.driverPhone}" (missing ride ID or phone)',
         );
       }
       if (_callsApi) {
@@ -326,6 +410,7 @@ class _RideFlowScreenState extends State<RideFlowScreen> {
         await prefs.setInt('active_ride_id', _rideId!);
         await prefs.remove('active_ride_picked_up');
       }
+      _trackRide(_Phase.toPickup);
       if (!mounted) return;
       setState(() => _busy = false);
       _openNextSheet(_Phase.toPickup);
@@ -356,7 +441,7 @@ class _RideFlowScreenState extends State<RideFlowScreen> {
       });
     } else {
       debugPrint(
-        '[RIDE API] start-ride SKIPPED: rideId=$_rideId driverPhone="${widget.driverPhone}"',
+        '[RIDE API] start-ride SKIPPED: missing ride ID or driver phone',
       );
     }
     _go(_Phase.otp);
@@ -375,6 +460,7 @@ class _RideFlowScreenState extends State<RideFlowScreen> {
         final prefs = await SharedPreferences.getInstance();
         await prefs.setBool('active_ride_picked_up', true);
       }
+      _trackRide(_Phase.active);
       if (!mounted) return;
       _otp.clear();
       setState(() => _busy = false);
@@ -453,6 +539,7 @@ class _RideFlowScreenState extends State<RideFlowScreen> {
       } else {
         _earnings = double.tryParse(_text(['estimated_fare'], '')) ?? 0;
       }
+      _endTracking('completed');
       if (!mounted) return;
       setState(() => _busy = false);
       _go(_Phase.payment);
@@ -463,13 +550,60 @@ class _RideFlowScreenState extends State<RideFlowScreen> {
     }
   }
 
-  void _callCustomer() {
-    final number = _virtualNumber;
-    if (number.isEmpty) {
-      _toast('Virtual number not available yet');
+  /// Select a ride contact before opening the phone's dialer.
+  Future<void> _callCustomer() async {
+    if (await openAppCall(
+      context,
+      rideId: int.tryParse('${_rideId ?? ''}'),
+      customerName: _customerName,
+    )) {
       return;
     }
-    launchUrl(Uri.parse('tel:$number'));
+    if (!mounted) return;
+    final phone = _customerPhone;
+    final actualCustomerPhone = _text([
+      'actual_customer_phone',
+      'actual_phone',
+      'passenger_phone',
+      'rider_phone',
+      'user_phone',
+    ], phone);
+    final nextStopPhone = _text([
+      'next_stop_customer_phone',
+      'next_customer_phone',
+      'receiver_phone',
+    ], phone);
+    final selectedPhone = await Navigator.of(context).push<String>(
+      MaterialPageRoute<String>(
+        builder: (_) => CallContactSelectionScreen(
+          customerName: _customerName,
+          riderId: _riderId,
+          bookingReference: _text([
+            'booking_reference',
+            'booking_ref',
+            'reference',
+            'booking_id',
+          ], 'TORK#${_rideId ?? ''}'),
+          contacts: [
+            CallContact(label: 'Booking Customer', phone: phone),
+            CallContact(label: 'Actual Customer', phone: actualCustomerPhone),
+            CallContact(label: 'Next Stop Customer', phone: nextStopPhone),
+          ],
+        ),
+      ),
+    );
+    if (selectedPhone == null) return;
+    final number = selectedPhone.replaceAll(RegExp(r'[^0-9+]'), '');
+    debugPrint('[RIDE FLOW] call customer: number="$number"');
+    if (number.isEmpty) {
+      _toast('Customer phone not available');
+      return;
+    }
+    final opened = await launchUrl(
+      Uri(scheme: 'tel', path: number),
+      mode: LaunchMode.externalApplication,
+    );
+    if (!opened && mounted) _toast('Could not open the phone app');
   }
 
   bool get _showSos => switch (_phase) {
@@ -483,6 +617,10 @@ class _RideFlowScreenState extends State<RideFlowScreen> {
 
   @override
   Widget build(BuildContext context) {
+    if (_isInPipMode && RideTrackingController.instance.isRunning) {
+      return _mapPage(context, pipMode: true);
+    }
+
     return switch (_phase) {
       _Phase.loading => const Stack(
         children: [

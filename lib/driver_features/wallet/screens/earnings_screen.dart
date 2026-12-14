@@ -108,7 +108,7 @@ class _EarningsScreenState extends State<EarningsScreen> {
   List<_EarnRow> get _chargeRows => [
     _EarnRow(
       Icons.nightlight_round,
-      const Color(0xFF7C3AED),
+      const Color.fromARGB(255, 230, 79, 10),
       const Color(0xFFF3E8FF),
       'Night Charges',
       '10:00 am - 5:00 am',
@@ -117,7 +117,7 @@ class _EarningsScreenState extends State<EarningsScreen> {
     _EarnRow(
       Icons.access_time_filled_rounded,
       const Color(0xFFF59E0B),
-      const Color(0xFFFEF3C7),
+      const Color.fromARGB(255, 224, 219, 199),
       'Waiting Charges',
       'after 5 mins of waiting',
       rupees(_field(['waiting_charges', 'waiting_charge'])),

@@ -5,13 +5,17 @@ class AppUrls {
   // ---------------------------------------------------------------------------
   // Base Configurations
   // ---------------------------------------------------------------------------
-  static const String baseUrl = 'http://3.110.156.16:8080';
+  // HTTPS: Apple and Google both prefer it, and plain http to an IP address
+  // can get an app questioned in review. The old address (same backend) is
+  // kept below in case it is needed again:
+  // static const String baseUrl = 'http://3.110.156.16:8080';
+  static const String baseUrl = 'https://api.torkk.in';
   static const String apiBase = '$baseUrl/api';
 
   /// Converts the HTTP/HTTPS [baseUrl] to WS/WSS format for WebSocket connections.
-  static String get wsBase => baseUrl
-      .replaceFirst('http://', 'ws://')
-      .replaceFirst('https://', 'wss://');
+  /// The chat WebSocket stays on the old address: it is not confirmed that the
+  /// https domain forwards WebSockets.
+  static String get wsBase => 'ws://3.110.156.16:8080';
 
   /// Gemini API Key passed via `--dart-define=GEMINI_API_KEY=...`
   static const String geminiApiKey = String.fromEnvironment('GEMINI_API_KEY');
@@ -24,14 +28,14 @@ class AppUrls {
 
   // 1. Login (OTP)
   static const String sendOtp = '$apiBase/auth/send-otp';
-  static const String verifyOtp = '$apiBase/driver/auth/verify-otp';
+  static const String verifyOtp = '$apiBase/driver/auth/verify-otppp';
 
   // 2. Vehicle type selection
   static const String updateVehicleType = '$apiBase/driver/update-vehicle';
 
   // 3. KYC: Aadhaar + PAN, DigiLocker, Driving Licence, Vehicle RC
-  static const String verifyAadhaar = '$apiBase/driver/verify-aadhaar';
-  static const String digilockerStart = '$apiBase/kyc/driver/digilocker/start';
+  static const String verifyAadhaar = '$apiBase/driver/verify-aadhaarr';
+  static const String digilockerStart = '$apiBase/kyc/driver/digilocker/startt';
   static const String digilockerDownload =
       '$apiBase/kyc/driver/digilocker/fetch';
   static const String verifyDl = '$apiBase/driver/verify-dl';
@@ -48,7 +52,7 @@ class AppUrls {
   static const String kycLiveness = '$apiBase/kyc/liveness';
 
   // 6. KYC: Bank details
-  static const String bankDetails = '$apiBase/driver/bank-details';
+  static const String bankDetails = '$apiBase/driver/bank-detailss';
   static const String findIfsc = '$apiBase/bank/find-ifsc';
 
   // 7. Profile review and submission
@@ -60,7 +64,7 @@ class AppUrls {
   // Service Area (Delhi NCR launch)
   // ---------------------------------------------------------------------------
   // Service-area check (Delhi NCR launch) and the "Notify me" sign-up.
-  static const String locationCheck = '$baseUrl/api/v1/location/check';
+  static const String locationCheck = '$baseUrl/api/v1/location/checkk';
   static const String locationNotifyMe = '$baseUrl/api/v1/location/notify-me';
 
   // ---------------------------------------------------------------------------
@@ -73,7 +77,7 @@ class AppUrls {
   static String chatHistory(String conversationId) =>
       '$apiBase/chat/${Uri.encodeComponent(conversationId)}/history';
   static const String updateContact = '$apiBase/driver/profile/contact';
-  static const String updateLocation = '$apiBase/driver/update-location';
+  static const String updateLocation = '$apiBase/driver/update-locationn';
   static const String onlineStatus = '$apiBase/driver/online-status';
   static const String reportIssue = '$apiBase/driver/report-issue';
 
@@ -101,10 +105,10 @@ class AppUrls {
   static const String sosStop = '$apiBase/safety/stop-sos';
 
   // Support tickets
-  static const String supportCategories = '$apiBase/driver/support/categories';
+  static const String supportCategories = '$apiBase/support/categories';
   static String supportProblems(String categoryId) =>
       '$supportCategories/${Uri.encodeComponent(categoryId)}/problems';
-  static const String supportTickets = '$apiBase/driver/support/tickets';
+  static const String supportTickets = '$apiBase/support/tickets';
   static String supportTicket(String ticketId) =>
       '$supportTickets/${Uri.encodeComponent(ticketId)}';
   static String supportTicketFollowUp(String ticketId) =>
@@ -114,6 +118,33 @@ class AppUrls {
 
   static String driverProfile(String phone) =>
       '$apiBase/driver/profile?phone=${Uri.encodeComponent(phone)}';
+
+  static const String payoutSummary = '$apiBase/driver/payouts/summary';
+  static const String voiceCalls = '$apiBase/v1/voice/calls';
+  static String voiceCall(String callId, [String action = '']) =>
+      '$voiceCalls/${Uri.encodeComponent(callId)}'
+      '${action.isEmpty ? '' : '/$action'}';
+  static const String walletAddMoney = '$apiBase/driver/wallet/add-money';
+  static const String walletVerifyPayment =
+      '$apiBase/driver/wallet/verify-payment';
+  static const String walletWithdraw = '$apiBase/driver/wallet/withdraw';
+  static const String walletWithdrawals = '$apiBase/driver/wallet/withdrawals';
+
+  /// Paged statement; [from] / [to] are yyyy-mm-dd and optional.
+  static String walletTransactions({
+    int limit = 20,
+    int offset = 0,
+    String? from,
+    String? to,
+  }) {
+    final q = StringBuffer('limit=$limit&offset=$offset');
+    if (from != null && from.isNotEmpty) q.write('&from=$from');
+    if (to != null && to.isNotEmpty) q.write('&to=$to');
+    return '$apiBase/driver/wallet/transactions?$q';
+  }
+
+  /// GET: available balance (older endpoint). Driver comes from the token.
+  static const String walletBalance = '$apiBase/driver/wallet/balance';
 
   static String driverWallet(String phone) =>
       '$apiBase/driver/wallet?phone=${Uri.encodeComponent(phone)}';
@@ -145,8 +176,13 @@ class AppUrls {
   static const String startRide = '$apiBase/driver/start-ride';
   static const String pickupCustomer = '$apiBase/driver/pickup-customer';
   static const String completeRide = '$apiBase/driver/complete-ride';
+  static const String deleteAccount = '$apiBase/driver/account';
+  static const String cancelRide = '$apiBase/driver/cancel-ride';
   static const String reached = '$apiBase/driver/reached';
   static const String setPaymentMethod = '$apiBase/driver/set-payment-method';
+
+  /// The server creates the UPI QR (Razorpay) for a ride: POST {"ride_id": 123}.
+  static const String paymentQr = 'https://api.torkk.in/api/ride/payment/qr';
 
   static String activeRides({required String driverPhone, String city = ''}) {
     if (city.isEmpty) {
@@ -164,7 +200,8 @@ class AppUrls {
   // ---------------------------------------------------------------------------
   // FCM & Push Notifications
   // ---------------------------------------------------------------------------
-  static const String fcmToken = '$apiBase/fcm-token';
+  /// POST {fcm_token, type}. The driver is identified by the Bearer token.
+  static const String fcmToken = '$apiBase/notifications/fcm-token';
 
   // Driver notifications (list, read state and preferences).
   static const String notificationPreferences =

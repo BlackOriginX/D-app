@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:rider_app/driver_features/parcels/new_feature_coming_soon_screen.dart';
-import 'package:rider_app/driver_features/profile/screens/sos_screen.dart';
 import 'package:rider_app/driver_features/settings/legal/privacy_policy_screen.dart';
 import 'package:rider_app/driver_features/settings/legal/terms_conditions_users_screen.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -21,6 +20,7 @@ import 'package:rider_app/driver_features/profile/screens/profile_notifications_
 import 'package:rider_app/driver_features/profile/screens/vehicle_information_screen.dart';
 import 'package:rider_app/driver_features/profile/widgets/profile_header.dart';
 import 'package:rider_app/driver_features/profile/widgets/profile_widgets.dart';
+import 'package:rider_app/service/ride_tracking/ride_tracking_controller.dart';
 
 class ProfileScreen extends StatelessWidget {
   const ProfileScreen({super.key, this.onBack});
@@ -103,13 +103,7 @@ class ProfileScreen extends StatelessWidget {
                 label: AppStrings.settings,
                 onTap: () => context.push(AppRoutes.settings),
               ),
-            
-              ProfileMenuItem(
-                icon: Icons.help_outline_rounded,
-                iconColor: const Color(0xFF3B82F6),
-                label: AppStrings.sosandemergency,
-                onTap: () => _open(context, const SosScreen()),
-              ),
+
               ProfileMenuItem(
                 icon: Icons.support_agent_rounded,
                 iconColor: const Color(0xFFEC4899),
@@ -154,6 +148,8 @@ Future<void> showProfileLogoutDialog(BuildContext context) async {
     confirmLabel: AppStrings.logout,
   );
   if (confirmed != true || !context.mounted) return;
+  // No zombie tracking / muted alerts after logout.
+  await RideTrackingController.instance.stop(reason: 'logout');
   final prefs = await SharedPreferences.getInstance();
   await prefs.clear();
   if (context.mounted) context.go(AppRoutes.login);

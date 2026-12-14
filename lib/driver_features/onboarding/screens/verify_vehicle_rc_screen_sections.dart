@@ -85,13 +85,14 @@ extension _VerifyVehicleRcScreenStateSections on _VerifyVehicleRcScreenState {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            KycRequiredLabel(AppStrings.registrationNumber),
+            KycRequiredLabel(AppTranslations.t('Plate Number')),
             SizedBox(height: context.h(8)),
             AppTextField(controller: _numberController),
-            SizedBox(height: context.h(16)),
-            KycRequiredLabel(AppStrings.rcDocument),
-            SizedBox(height: context.h(8)),
-            _UploadedFile(path: _frontPath, onReplace: () => _go(_RcPage.form)),
+            // RC document (uploaded file) hidden: no photos are taken for now.
+            // SizedBox(height: context.h(16)),
+            // KycRequiredLabel(AppStrings.rcDocument),
+            // SizedBox(height: context.h(8)),
+            // _UploadedFile(path: _frontPath, onReplace: () => _go(_RcPage.form)),
             SizedBox(height: context.h(16)),
             KycRequiredLabel(AppStrings.vehicleDetails),
             SizedBox(height: context.h(8)),

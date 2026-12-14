@@ -137,6 +137,70 @@ class DriverApiService {
     }
   }
 
+  /// DELETE /api/driver/account {reason, confirm_forfeit_balance}.
+  /// The Bearer token is added by [apiClient]. Throws with the server's
+  /// message when the account could not be deleted.
+  static Future<void> deleteAccount({required String reason}) async {
+    final body = json.encode({
+      'reason': reason,
+      'confirm_forfeit_balance': true,
+    });
+    print(
+      '[DEBUG DELETE ACCOUNT API] BEFORE call: DELETE ${AppUrls.deleteAccount} body=$body',
+    );
+    final request = http.Request('DELETE', Uri.parse(AppUrls.deleteAccount))
+      ..headers['Content-Type'] = 'application/json'
+      ..body = body;
+    final response = await http.Response.fromStream(
+      await apiClient.send(request).timeout(const Duration(seconds: 15)),
+    );
+    print(
+      '[DEBUG DELETE ACCOUNT API] AFTER call: status=${response.statusCode} '
+      'body=${response.body}',
+    );
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      String message = 'Could not delete the account. Please try again.';
+      try {
+        final data = json.decode(response.body);
+        if (data is Map) {
+          final m = data['message'] ?? data['error'] ?? data['detail'];
+          if (m != null && '$m'.trim().isNotEmpty) message = '$m';
+        }
+      } catch (_) {}
+      throw Exception(message);
+    }
+  }
+
+  /// POST /api/driver/cancel-ride {ride_id, driver_phone}.
+  static Future<void> cancelRide({
+    required int rideId,
+    required String driverPhone,
+  }) async {
+    print(
+      '[DEBUG CANCEL RIDE API] BEFORE call: url=${AppUrls.cancelRide} '
+      'ride_id=$rideId driver_phone=$driverPhone',
+    );
+    final response = await _loggedPost('cancel-ride', AppUrls.cancelRide, {
+      'ride_id': rideId,
+      'driver_phone': driverPhone,
+    }, timeout: const Duration(seconds: 10));
+    print(
+      '[DEBUG CANCEL RIDE API] AFTER call: status=${response.statusCode} '
+      'body=${response.body}',
+    );
+    if (response.statusCode != 200) {
+      String message = 'Could not cancel the ride. Please try again.';
+      try {
+        final data = json.decode(response.body);
+        if (data is Map) {
+          final m = data['message'] ?? data['error'];
+          if (m != null) message = m.toString();
+        }
+      } catch (_) {}
+      throw Exception(message);
+    }
+  }
+
   static Future<void> pickupCustomer({
     required int rideId,
     required String driverPhone,
@@ -442,6 +506,49 @@ class DriverApiService {
       if (m != null && m.toString().isNotEmpty) message = m.toString();
     }
     throw Exception(message);
+  }
+
+  /// GET /api/driver/wallet/balance (older endpoint). The driver is identified
+  /// by the Bearer token. For now it only calls the API and prints the reply;
+  /// the decoded JSON is returned so the UI can use it later.
+  static Future<Map<String, dynamic>> fetchWalletBalance() async {
+    onbBefore('WALLET BALANCE GET', 'GET', AppUrls.walletBalance);
+    final http.Response response;
+    try {
+      response = await apiClient
+          .get(Uri.parse(AppUrls.walletBalance))
+          .timeout(const Duration(seconds: 10));
+    } catch (e) {
+      onbFailed('WALLET BALANCE GET', e);
+      rethrow;
+    }
+    onbAfter('WALLET BALANCE GET', response.statusCode, response.body);
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      throw Exception('Failed to load wallet balance (${response.statusCode})');
+    }
+    final decoded = response.body.isEmpty ? null : json.decode(response.body);
+    return decoded is Map ? Map<String, dynamic>.from(decoded) : {};
+  }
+
+  /// GET /api/driver/bank-details. The driver is identified by the Bearer
+  /// token (added by [apiClient]). Returns the decoded JSON reply.
+  static Future<Map<String, dynamic>> fetchBankDetails() async {
+    onbBefore('BANK DETAILS GET', 'GET', AppUrls.bankDetails);
+    final http.Response response;
+    try {
+      response = await apiClient
+          .get(Uri.parse(AppUrls.bankDetails))
+          .timeout(const Duration(seconds: 10));
+    } catch (e) {
+      onbFailed('BANK DETAILS GET', e);
+      rethrow;
+    }
+    onbAfter('BANK DETAILS GET', response.statusCode, response.body);
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      throw Exception('Failed to load bank details (${response.statusCode})');
+    }
+    final decoded = response.body.isEmpty ? null : json.decode(response.body);
+    return decoded is Map ? Map<String, dynamic>.from(decoded) : {};
   }
 
   /// POST /api/chat/start {} - must be called before chatting.

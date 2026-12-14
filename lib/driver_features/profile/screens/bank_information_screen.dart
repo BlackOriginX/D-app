@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:rider_app/common/constants/string_constants.dart';
 import 'package:rider_app/common/theme/app_typography.dart';
@@ -30,13 +29,18 @@ class _BankInformationScreenState extends State<BankInformationScreen> {
 
   Future<void> _load() async {
     try {
-      final prefs = await SharedPreferences.getInstance();
-      final phone = prefs.getString('user_phone') ?? '';
-      final profile = await DriverApiService.fetchProfile(phone);
-      debugPrint('BANK_SCREEN_03 | profile response=$profile');
+      debugPrint('BANK_SCREEN_01 | loading from GET /api/driver/bank-details');
+      final reply = await DriverApiService.fetchBankDetails();
+      debugPrint('BANK_SCREEN_03 | bank-details response=$reply');
       if (!mounted) return;
       setState(() {
-        _details = BankDetails.fromProfile(profile);
+        _details = BankDetails.fromProfile(reply);
+        debugPrint(
+          'BANK_SCREEN_03A | parsed: holder="${_details.accountHolderName}" '
+          'bank="${_details.bankName}" ifsc="${_details.ifscCode}" '
+          'branch="${_details.branchName}" '
+          'masked="${_details.maskedAccountNumber}" verified=${_details.isVerified}',
+        );
         _loading = false;
       });
     } catch (e) {
@@ -52,11 +56,6 @@ class _BankInformationScreenState extends State<BankInformationScreen> {
       ),
     );
     if (result != null && mounted) setState(() => _details = result);
-  }
-
-  static String _masked(String number) {
-    if (number.length <= 4) return number;
-    return '${'*' * (number.length - 4)}${number.substring(number.length - 4)}';
   }
 
   @override
@@ -122,9 +121,9 @@ class _BankInformationScreenState extends State<BankInformationScreen> {
                       ),
                     ),
                     TText(
-                      _details.accountNumber.isEmpty
+                      _details.displayAccountNumber.isEmpty
                           ? '-'
-                          : _masked(_details.accountNumber),
+                          : _details.displayAccountNumber,
                       style: AppTypography.regular.copyWith(
                         fontSize: 12,
                         color: context.torkk.textSecondary,
@@ -148,9 +147,9 @@ class _BankInformationScreenState extends State<BankInformationScreen> {
               ProfileValueRow(
                 icon: Icons.credit_card_outlined,
                 label: AppStrings.accountNumber,
-                value: _details.accountNumber.isEmpty
+                value: _details.displayAccountNumber.isEmpty
                     ? '-'
-                    : _details.accountNumber,
+                    : _details.displayAccountNumber,
               ),
               ProfileValueRow(
                 icon: Icons.account_balance_outlined,
@@ -161,6 +160,13 @@ class _BankInformationScreenState extends State<BankInformationScreen> {
                 icon: Icons.location_city_outlined,
                 label: 'Branch name',
                 value: _details.branchName.isEmpty ? '-' : _details.branchName,
+              ),
+              ProfileValueRow(
+                icon: Icons.verified_outlined,
+                label: 'Verification',
+                value: _details.isVerified == null
+                    ? '-'
+                    : (_details.isVerified! ? 'Verified' : 'Pending'),
               ),
             ],
           ),
