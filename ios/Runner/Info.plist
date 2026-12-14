@@ -43,8 +43,6 @@
 	<string>We need your location to track rides accurately.</string>
 	<key>NSLocationAlwaysUsageDescription</key>
 	<string>We need your location in background to keep you online for rides.</string>
-	<key>NSLocationWhenInUseUsageDescription</key>
-	<string>We need your location to show available rides nearby.</string>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>

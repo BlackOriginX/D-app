@@ -28,14 +28,14 @@ class AppUrls {
 
   // 1. Login (OTP)
   static const String sendOtp = '$apiBase/auth/send-otp';
-  static const String verifyOtp = '$apiBase/driver/auth/verify-otp';
+  static const String verifyOtp = '$apiBase/driver/auth/verify-otppp';
 
   // 2. Vehicle type selection
   static const String updateVehicleType = '$apiBase/driver/update-vehicle';
 
   // 3. KYC: Aadhaar + PAN, DigiLocker, Driving Licence, Vehicle RC
-  static const String verifyAadhaar = '$apiBase/driver/verify-aadhaar';
-  static const String digilockerStart = '$apiBase/kyc/driver/digilocker/start';
+  static const String verifyAadhaar = '$apiBase/driver/verify-aadhaarr';
+  static const String digilockerStart = '$apiBase/kyc/driver/digilocker/startt';
   static const String digilockerDownload =
       '$apiBase/kyc/driver/digilocker/fetch';
   static const String verifyDl = '$apiBase/driver/verify-dl';
@@ -52,7 +52,7 @@ class AppUrls {
   static const String kycLiveness = '$apiBase/kyc/liveness';
 
   // 6. KYC: Bank details
-  static const String bankDetails = '$apiBase/driver/bank-details';
+  static const String bankDetails = '$apiBase/driver/bank-detailss';
   static const String findIfsc = '$apiBase/bank/find-ifsc';
 
   // 7. Profile review and submission
@@ -64,7 +64,7 @@ class AppUrls {
   // Service Area (Delhi NCR launch)
   // ---------------------------------------------------------------------------
   // Service-area check (Delhi NCR launch) and the "Notify me" sign-up.
-  static const String locationCheck = '$baseUrl/api/v1/location/check';
+  static const String locationCheck = '$baseUrl/api/v1/location/checkk';
   static const String locationNotifyMe = '$baseUrl/api/v1/location/notify-me';
 
   // ---------------------------------------------------------------------------
@@ -77,7 +77,7 @@ class AppUrls {
   static String chatHistory(String conversationId) =>
       '$apiBase/chat/${Uri.encodeComponent(conversationId)}/history';
   static const String updateContact = '$apiBase/driver/profile/contact';
-  static const String updateLocation = '$apiBase/driver/update-location';
+  static const String updateLocation = '$apiBase/driver/update-locationn';
   static const String onlineStatus = '$apiBase/driver/online-status';
   static const String reportIssue = '$apiBase/driver/report-issue';
 

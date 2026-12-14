@@ -213,6 +213,7 @@ class OnboardingSession extends ChangeNotifier {
       }
       print('dg - 07 [verifyOtp] OTP verified successfully for $clean');
       final data = json.decode(response.body);
+      print('dg - 007 [verifyOtp] OTP data is ===> $data');
       final extractedToken =
           (data['token'] ??
                   data['access_token'] ??
